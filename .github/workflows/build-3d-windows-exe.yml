@@ -1,0 +1,67 @@
+name: Build 3D Windows EXE
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "geula3d/**"
+      - ".github/workflows/build-3d-windows-exe.yml"
+    tags:
+      - "v2*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-geula-3d:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Electron & electron-builder dependencies
+        working-directory: geula3d
+        run: npm install --no-audit --no-fund
+
+      - name: Package standalone GeulaCity3D.exe
+        working-directory: geula3d
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --win portable --x64 --publish never
+
+      - name: Verify GeulaCity3D.exe exists
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "geula3d\dist\GeulaCity3D.exe")) { throw "GeulaCity3D.exe was not produced!" }
+          Get-Item "geula3d\dist\GeulaCity3D.exe" | Select-Object Name, Length
+
+      - name: Upload GeulaCity3D.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GeulaCity3D-Windows-EXE
+          path: geula3d/dist/GeulaCity3D.exe
+          if-no-files-found: error
+
+      - name: Publish GeulaCity3D.exe to GitHub Release v2.0.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "v2.0.0" }
+          $exists = gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag "geula3d\dist\GeulaCity3D.exe" --clobber
+          } else {
+            gh release create $tag "geula3d\dist\GeulaCity3D.exe" `
+              --title "גאולה סיטי 3D — Geula City 3D ($tag)" `
+              --notes "משחק **GTA חרדי מלא בתלת-מימד (3D)**! הורידו את **GeulaCity3D.exe** והריצו ישירות ב-Windows — כולל מנוע Three.js מקומי (עובד גם בלי אינטרנט), מצלמת GTA מאחורי הרכב והדמות, מבני אבן ירושלמית, כביסה צבעונית, בית מדרש עם כיפה כחולה-זהב, דמויות חרדיות בצניעות מלאה, 6 רכבים (מאזדה 5, מונית, קו 402, ואן, אופניים חשמליים ופקח עירוני), 3 משימות, רדיו קלזמר/ניגונים חי וממשק עברי מלא RTL!" `
+              --target "${{ github.sha }}"
+          }

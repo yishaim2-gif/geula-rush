@@ -4,5 +4,8 @@ __pycache__/
 build/
 dist/
 *.spec
+node_modules/
+geula3d/node_modules/
+geula3d/dist/
 .DS_Store
 Thumbs.db

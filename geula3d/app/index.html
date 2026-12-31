@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>גאולה סיטי 3D — Geula City 3D</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="bubble-layer"></div>
+  <div id="toast" class="hidden"></div>
+
+  <!-- MAIN MENU OVERLAY (floats cleanly over live 3D sunlit Geula!) -->
+  <div id="menu-overlay">
+    <div class="menu-card">
+      <div class="menu-badge">ירושלים • גאולה • בני ברק</div>
+      <h1 class="menu-title">גאולה סיטי 3D</h1>
+      <div class="menu-sub">GTA חרדי תלת-מימדי • משפחתי, מצחיק ומכבד</div>
+      <div class="menu-divider"></div>
+
+      <button id="btn-play" class="btn primary">
+        <span class="btn-main">▶ שחק עכשיו (סיור חופשי)</span>
+        <span class="btn-desc">הסתובב ברגל, עלה למאזדה 5 / מונית / קו 402 / אופניים חשמליים</span>
+      </button>
+
+      <button id="btn-m-challah" class="btn amber">
+        <span class="btn-main">1. מבצע ערב שבת</span>
+        <span class="btn-desc">חלק חלות חמות וקוגל ל-3 משפחות לפני צפירת שבת</span>
+      </button>
+
+      <button id="btn-m-minyan" class="btn blue">
+        <span class="btn-main">2. מרוץ למניין</span>
+        <span class="btn-desc">אסוף 3 חברים והגע לבית מדרש אור שלום בזמן</span>
+      </button>
+
+      <button id="btn-m-gemach" class="btn green">
+        <span class="btn-main">3. שליחות גמ"ח</span>
+        <span class="btn-desc">הובל 6 כיסאות ו-2 שולחנות על הגגון בלי להפיל</span>
+      </button>
+
+      <div class="btn-row">
+        <button id="btn-controls" class="btn subtle">🎮 מקשים וטיפים</button>
+        <button id="btn-sound-menu" class="btn subtle">קול: פעיל 🔊</button>
+      </div>
+
+      <div class="menu-footer">
+        שיא שכויח: <strong id="best-score">0</strong> • ללא אלימות • הכל תלת-מימד מקומי
+      </div>
+    </div>
+
+    <div id="controls-modal" class="controls-card hidden">
+      <h2>מקשים וטיפים — גאולה סיטי 3D</h2>
+      <ul>
+        <li><kbd>W A S D</kbd> / <kbd>חצים</kbd> — הליכה / נהיגה והיגוי</li>
+        <li><kbd>E</kbd> / <kbd>F</kbd> / <kbd>Enter</kbd> — כניסה ויציאה מכל רכב</li>
+        <li><kbd>Space</kbd> — דריפט ובלם יד (ברכב) / ריצה קלה</li>
+        <li><kbd>H</kbd> — צופר מיוחד לכל רכב (כולל פעמון לאופניים!)</li>
+        <li><kbd>V</kbd> — החלפת מצלמה (GTA קרוב / רחב / מבט-על)</li>
+        <li><kbd>R</kbd> — החלפת תחנת רדיו (קלזמר / ניגון / שקט)</li>
+        <li><kbd>G</kbd> — החזרת רכב תקוע לכביש</li>
+        <li><kbd>גרירת עכבר</kbd> — סיבוב מצלמה חופשי סביב הרכב</li>
+        <li><kbd>1 / 2 / 3</kbd> — התחלת משימה מהירה • <kbd>P</kbd> / <kbd>Esc</kbd> השהיה</li>
+      </ul>
+      <button id="btn-close-controls" class="btn primary">סגור</button>
+    </div>
+  </div>
+
+  <!-- IN-GAME GTA HUD -->
+  <div id="hud-overlay" class="hidden">
+    <!-- Top Right: Shkoyach Score + 5 Shailah Megaphone Stars -->
+    <div class="hud-panel hud-tr">
+      <div class="hud-label">שכויח • SCORE</div>
+      <div id="hud-score" class="hud-score">0</div>
+      <div id="hud-stars" class="hud-stars"></div>
+      <div id="hud-warden-msg" class="hud-small">שכונה שקטה ✓</div>
+    </div>
+
+    <!-- Top Center: Active Mission OR Quick Chips -->
+    <div id="hud-mission" class="hud-panel hud-tc hidden">
+      <div class="m-top">
+        <span id="m-title" class="m-title">מבצע ערב שבת</span>
+        <span id="m-timer" class="m-timer">1:45</span>
+      </div>
+      <div id="m-obj" class="m-obj"></div>
+      <div id="m-prog" class="m-prog"></div>
+      <div id="m-stab-wrap" class="stab-wrap hidden">
+        <span>יציבות הגגון:</span>
+        <div class="stab-bar"><div id="m-stab-fill"></div></div>
+      </div>
+    </div>
+
+    <div id="hud-freeroam" class="hud-panel hud-tc">
+      <div class="fr-title">סיור חופשי • בחר משימה או סע לעמוד אור:</div>
+      <div class="fr-chips">
+        <button id="chip-challah" class="chip amber">[1] חלות לשבת</button>
+        <button id="chip-minyan" class="chip blue">[2] מרוץ למניין</button>
+        <button id="chip-gemach" class="chip green">[3] שליחות גמ"ח</button>
+      </div>
+    </div>
+
+    <!-- Top Left: Utility buttons -->
+    <div class="hud-tl">
+      <button id="hud-pause" class="mini-btn">⏸ השהיה [P]</button>
+      <button id="hud-cam" class="mini-btn">🎥 [V]</button>
+      <button id="hud-sound" class="mini-btn">🔊</button>
+      <button id="hud-radio" class="mini-btn radio">📻 קול גאולה FM 98.4</button>
+    </div>
+
+    <!-- Bottom Left: Vehicle / Speed / Street -->
+    <div class="hud-panel hud-bl">
+      <div id="hud-street" class="hud-street">שדרות מלכי ישראל</div>
+      <div id="hud-veh" class="hud-veh">שלמה (ברגל)</div>
+      <div id="hud-speed" class="hud-speed">הליכה בשכונה</div>
+      <div id="hud-hint" class="hud-hint"></div>
+    </div>
+
+    <!-- Bottom Right: GTA Radar Minimap -->
+    <div class="hud-br">
+      <div class="map-title">מפת גאולה</div>
+      <canvas id="minimap-canvas" width="210" height="156"></canvas>
+    </div>
+  </div>
+
+  <!-- PAUSE OVERLAY -->
+  <div id="pause-overlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2>מושהה • PAUSED</h2>
+      <button id="btn-resume" class="btn green">המשך משחק</button>
+      <button id="btn-restart-mission" class="btn amber">אתחל משימה</button>
+      <button id="btn-free-roam" class="btn blue">סיור חופשי</button>
+      <button id="btn-pause-sound" class="btn subtle">קול: פעיל 🔊</button>
+      <button id="btn-main-menu" class="btn primary">תפריט ראשי</button>
+    </div>
+  </div>
+
+  <!-- MISSION RESULT OVERLAY -->
+  <div id="result-overlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2 id="res-title">שבת שלום!</h2>
+      <p id="res-sub" class="res-sub"></p>
+      <div id="res-stats" class="res-stats"></div>
+      <div class="btn-row">
+        <button id="btn-res-retry" class="btn amber">שחק שוב</button>
+        <button id="btn-res-continue" class="btn green">המשך בשכונה</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/game.js"></script>
+</body>
+</html>

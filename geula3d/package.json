@@ -1,0 +1,41 @@
+{
+  "name": "geula-city-3d",
+  "version": "2.0.0",
+  "description": "Geula City 3D (GTA חרדי בתלת מימד) - Open-world respectful 3D action-driving game",
+  "main": "electron/main.js",
+  "author": "yishaim2-gif",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win portable --x64"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.geulacity.game3d",
+    "productName": "GeulaCity3D",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "app/**/*",
+      "package.json"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "GeulaCity3D.exe"
+    }
+  }
+}
