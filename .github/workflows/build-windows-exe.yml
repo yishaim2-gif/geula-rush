@@ -1,0 +1,72 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run headless game verification
+        shell: pwsh
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+          SHOT_DIR: ${{ runner.temp }}\geula_shots
+        run: python tests/verify_game.py
+
+      - name: Build standalone GeulaRush.exe with PyInstaller
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --name "GeulaRush" --paths "." --collect-submodules src main.py
+
+      - name: Verify EXE exists
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "dist\GeulaRush.exe")) { throw "GeulaRush.exe was not produced!" }
+          Get-Item "dist\GeulaRush.exe" | Select-Object Name, Length
+
+      - name: Upload GeulaRush.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GeulaRush-Windows-EXE
+          path: dist/GeulaRush.exe
+          if-no-files-found: error
+
+      - name: Publish GeulaRush.exe to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "v1.0.0" }
+          $exists = gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag "dist\GeulaRush.exe" --clobber
+          } else {
+            gh release create $tag "dist\GeulaRush.exe" `
+              --title "Geula Rush: Erev Shabbat ($tag)" `
+              --notes "Download **GeulaRush.exe** below and run it directly on Windows — no Python or external asset files needed!" `
+              --target "${{ github.sha }}"
+          }
